@@ -8,7 +8,9 @@
   const searchStatus = document.getElementById("search-status");
   const emptyState = document.getElementById("empty-state");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const hoverNavigation = window.matchMedia("(hover: hover) and (pointer: fine)");
   const TYPING_RESET_DELAY = 10000;
+  const NAVIGATION_HOVER_DELAY = 1000;
   const navLinks = new Map();
   const cards = new Map();
   let lastTypedAt = 0;
@@ -53,7 +55,21 @@
         const link = createElement("a", "nav-link", topic.title);
         link.href = `#${topic.id}`;
         link.dataset.topic = topic.id;
+        let hoverTimer;
+
+        link.addEventListener("mouseenter", () => {
+          if (!hoverNavigation.matches) return;
+          window.clearTimeout(hoverTimer);
+          hoverTimer = window.setTimeout(() => {
+            window.clearTimeout(scrollTimer);
+            setActiveTopic(topic.id);
+            scrollToTopic(topic.id);
+          }, NAVIGATION_HOVER_DELAY);
+        });
+
+        link.addEventListener("mouseleave", () => window.clearTimeout(hoverTimer));
         link.addEventListener("click", () => {
+          window.clearTimeout(hoverTimer);
           window.clearTimeout(scrollTimer);
           setActiveTopic(topic.id);
         });
