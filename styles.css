@@ -916,7 +916,7 @@ button {
 
 @media (max-width: 780px) {
   html {
-    scroll-padding-top: 144px;
+    scroll-padding-top: 76px;
   }
 
   .topbar__inner,
@@ -978,53 +978,69 @@ button {
   }
 
   .sidebar {
-    position: static;
+    display: none;
+  }
+
+  body.is-contents-open {
+    overflow: hidden;
+  }
+
+  body.is-contents-open .sidebar {
+    position: fixed;
+    z-index: 15;
+    inset: 76px 0 0;
+    display: block;
     max-height: none;
-    overflow: visible;
+    padding: 24px max(16px, calc((100vw - 680px) / 2));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--paper);
   }
 
-  .sidebar__heading,
-  .sidebar__tip,
-  .nav-group__title {
-    display: none;
-  }
-
-  #navigation {
+  body.is-contents-open .sidebar__heading {
     display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding-bottom: 6px;
   }
 
-  .nav-group,
-  .nav-group + .nav-group {
+  body.is-contents-open .sidebar__tip {
+    width: max-content;
+    display: flex;
+  }
+
+  body.is-contents-open .nav-group__title {
+    display: block;
+  }
+
+  body.is-contents-open .nav-group,
+  body.is-contents-open .nav-group + .nav-group {
     margin: 0;
-    display: contents;
+    display: block;
   }
 
-  .nav-group ul {
-    display: contents;
+  body.is-contents-open .nav-group + .nav-group {
+    margin-top: 24px;
   }
 
-  .nav-group li {
-    flex: 0 0 auto;
+  body.is-contents-open .nav-group ul {
+    display: block;
   }
 
-  .nav-link {
-    padding: 7px 12px;
+  body.is-contents-open .nav-link {
+    padding: 10px 12px 10px 16px;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    font-size: 14px;
+    white-space: normal;
+  }
+
+  body.is-contents-open .nav-link:hover,
+  body.is-contents-open .nav-link.is-active {
     background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 100px;
-    white-space: nowrap;
-  }
-
-  .nav-link::before {
-    display: none;
   }
 
   .topic-card {
     padding: 25px 22px;
-    scroll-margin-top: 98px;
+    scroll-margin-top: 24px;
   }
 
   .topic-card.is-best-match::before {

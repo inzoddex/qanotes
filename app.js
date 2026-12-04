@@ -7,13 +7,17 @@
   const navigation = document.getElementById("navigation");
   const searchStatus = document.getElementById("search-status");
   const emptyState = document.getElementById("empty-state");
+  const brand = document.querySelector(".brand");
+  const sidebar = document.querySelector(".sidebar");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const hoverNavigation = window.matchMedia("(hover: hover) and (pointer: fine)");
+  const compactNavigation = window.matchMedia("(max-width: 780px)");
   const TYPING_RESET_DELAY = 10000;
   const NAVIGATION_HOVER_DELAY = 1000;
   const navLinks = new Map();
   const cards = new Map();
   let lastTypedAt = 0;
+  let contentsCloseTimer;
   let scrollTimer;
   let scrollFrameRequested = false;
 
@@ -62,6 +66,7 @@
           window.clearTimeout(hoverTimer);
           hoverTimer = window.setTimeout(() => {
             window.clearTimeout(scrollTimer);
+            closeContents();
             setActiveTopic(topic.id);
             scrollToTopic(topic.id);
           }, NAVIGATION_HOVER_DELAY);
@@ -71,6 +76,7 @@
         link.addEventListener("click", () => {
           window.clearTimeout(hoverTimer);
           window.clearTimeout(scrollTimer);
+          closeContents();
           setActiveTopic(topic.id);
         });
         item.append(link);
@@ -303,6 +309,26 @@
     lastTypedAt = now;
   }
 
+  function openContents() {
+    if (!compactNavigation.matches) return;
+    window.clearTimeout(contentsCloseTimer);
+    document.body.classList.add("is-contents-open");
+    brand.setAttribute("aria-expanded", "true");
+  }
+
+  function closeContents() {
+    window.clearTimeout(contentsCloseTimer);
+    document.body.classList.remove("is-contents-open");
+    brand.setAttribute("aria-expanded", "false");
+  }
+
+  function scheduleContentsClose() {
+    window.clearTimeout(contentsCloseTimer);
+    contentsCloseTimer = window.setTimeout(() => {
+      if (!brand.matches(":hover") && !sidebar.matches(":hover")) closeContents();
+    }, 150);
+  }
+
   function isEditableTarget(target) {
     return target instanceof Element && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
   }
@@ -310,6 +336,22 @@
   function isButtonOrLink(target) {
     return target instanceof Element && Boolean(target.closest("button, a"));
   }
+
+  brand.setAttribute("aria-controls", "navigation");
+  brand.setAttribute("aria-expanded", "false");
+  brand.addEventListener("mouseenter", () => {
+    if (hoverNavigation.matches) openContents();
+  });
+  brand.addEventListener("mouseleave", scheduleContentsClose);
+  brand.addEventListener("click", (event) => {
+    if (!compactNavigation.matches) return;
+    event.preventDefault();
+    if (document.body.classList.contains("is-contents-open")) closeContents();
+    else openContents();
+  });
+  sidebar.addEventListener("mouseenter", () => window.clearTimeout(contentsCloseTimer));
+  sidebar.addEventListener("mouseleave", scheduleContentsClose);
+  compactNavigation.addEventListener("change", closeContents);
 
   renderNavigation();
   renderTopics();
@@ -327,6 +369,7 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+      closeContents();
       if (searchInput.value) {
         event.preventDefault();
         clearSearch();
