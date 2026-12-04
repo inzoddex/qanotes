@@ -14,6 +14,17 @@
   const compactNavigation = window.matchMedia("(max-width: 780px)");
   const TYPING_RESET_DELAY = 10000;
   const NAVIGATION_HOVER_DELAY = 1000;
+  const KEYBOARD_LAYOUT = {};
+
+  Object.entries({
+    q: "й", w: "ц", e: "у", r: "к", t: "е", y: "н", u: "г", i: "ш", o: "щ", p: "з", "[": "х", "]": "ъ",
+    a: "ф", s: "ы", d: "в", f: "а", g: "п", h: "р", j: "о", k: "л", l: "д", ";": "ж", "'": "э",
+    z: "я", x: "ч", c: "с", v: "м", b: "и", n: "т", m: "ь", ",": "б", ".": "ю", "`": "ё"
+  }).forEach(([english, russian]) => {
+    KEYBOARD_LAYOUT[english] = russian;
+    KEYBOARD_LAYOUT[russian] = english;
+  });
+
   const navLinks = new Map();
   const cards = new Map();
   let lastTypedAt = 0;
@@ -35,6 +46,10 @@
       .replace(/[^a-zа-я0-9]+/gi, " ")
       .trim()
       .replace(/\s+/g, " ");
+  }
+
+  function switchKeyboardLayout(value) {
+    return Array.from(String(value).toLowerCase(), (character) => KEYBOARD_LAYOUT[character] || character).join("");
   }
 
   function pluralize(number, forms) {
@@ -168,15 +183,64 @@
         topic.code || ""
       ].join(" "));
       const all = normalize([title, category, ...keywords, body].join(" "));
-      searchIndex.set(topic.id, { title, category, keywords, body, all });
+      const words = [...new Set(all.split(" "))];
+      searchIndex.set(topic.id, { title, category, keywords, body, all, words });
     });
   }
 
-  function getScore(index, query) {
-    const tokens = query.split(" ");
-    if (!tokens.every((token) => index.all.includes(token))) return 0;
+  function getStem(word) {
+    if (word.length < 6) return word;
+    return word.slice(0, Math.max(5, Math.floor(word.length * 0.75)));
+  }
 
-    let score = 0;
+  function editDistance(first, second, maximum) {
+    if (Math.abs(first.length - second.length) > maximum) return maximum + 1;
+
+    let previous = Array.from({ length: second.length + 1 }, (_, index) => index);
+
+    for (let firstIndex = 1; firstIndex <= first.length; firstIndex += 1) {
+      const current = [firstIndex];
+
+      for (let secondIndex = 1; secondIndex <= second.length; secondIndex += 1) {
+        current[secondIndex] = Math.min(
+          current[secondIndex - 1] + 1,
+          previous[secondIndex] + 1,
+          previous[secondIndex - 1] + (first[firstIndex - 1] === second[secondIndex - 1] ? 0 : 1)
+        );
+      }
+
+      previous = current;
+    }
+
+    return previous[second.length];
+  }
+
+  function getWordMatch(token, word) {
+    if (!token || !word) return 0;
+    if (word === token) return 60;
+    if (word.includes(token)) return 45;
+    if (token.length >= 4 && word.length >= 4 && token.includes(word)) return 35;
+    if (token.length >= 6 && word.length >= 6 && getStem(token) === getStem(word)) return 30;
+
+    const maximum = token.length >= 8 ? 2 : token.length >= 5 ? 1 : 0;
+    if (!maximum || Math.abs(token.length - word.length) > maximum) return 0;
+
+    const distance = editDistance(token, word, maximum);
+    return distance <= maximum ? 20 - distance : 0;
+  }
+
+  function getScore(index, query) {
+    if (!query) return 0;
+    const tokens = query.split(" ");
+    let tokenScore = 0;
+
+    for (const token of tokens) {
+      const bestMatch = Math.max(...index.words.map((word) => getWordMatch(token, word)));
+      if (!bestMatch) return 0;
+      tokenScore += bestMatch;
+    }
+
+    let score = tokenScore;
 
     if (index.title === query) score += 180;
     else if (index.title.startsWith(query)) score += 110;
@@ -195,7 +259,17 @@
       if (index.keywords.some((keyword) => keyword.includes(token))) score += 5;
     });
 
-    return Math.max(score, 1);
+    return score;
+  }
+
+  function getBestQueryMatch(index, rawQuery) {
+    const directQuery = normalize(rawQuery);
+    const layoutQuery = normalize(switchKeyboardLayout(rawQuery));
+    const directScore = getScore(index, directQuery);
+    const layoutScore = layoutQuery === directQuery ? 0 : getScore(index, layoutQuery);
+
+    if (layoutScore > directScore + 50) return { score: layoutScore, query: layoutQuery };
+    return { score: directScore, query: directQuery };
   }
 
   function setActiveTopic(topicId) {
@@ -225,11 +299,7 @@
   }
 
   function highlightOccurrences(card, query) {
-    const tokens = [...new Set(query.split(" "))].sort((a, b) => b.length - a.length);
-    const sources = tokens.map((token) => token
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-      .replace(/е/g, "[её]"));
-    const pattern = new RegExp(sources.join("|"), "giu");
+    const tokens = [...new Set(query.split(" "))];
     const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
     const textNodes = [];
 
@@ -238,16 +308,24 @@
     textNodes.forEach((node) => {
       const text = node.nodeValue;
       const fragment = document.createDocumentFragment();
+      const wordPattern = /[a-zа-яё0-9]+/gi;
       let cursor = 0;
-      let match;
+      let wordMatch;
       let hasMatch = false;
-      pattern.lastIndex = 0;
 
-      while ((match = pattern.exec(text)) !== null) {
+      while ((wordMatch = wordPattern.exec(text)) !== null) {
+        const originalWord = wordMatch[0];
+        const normalizedWord = normalize(originalWord);
+        const matchingToken = tokens.find((token) => getWordMatch(token, normalizedWord));
+        if (!matchingToken) continue;
+
+        const directIndex = normalizedWord.indexOf(matchingToken);
+        const start = directIndex >= 0 ? directIndex : 0;
+        const end = directIndex >= 0 ? start + matchingToken.length : originalWord.length;
         hasMatch = true;
-        fragment.append(document.createTextNode(text.slice(cursor, match.index)));
-        fragment.append(createElement("mark", "search-highlight", match[0]));
-        cursor = match.index + match[0].length;
+        fragment.append(document.createTextNode(text.slice(cursor, wordMatch.index + start)));
+        fragment.append(createElement("mark", "search-highlight", originalWord.slice(start, end)));
+        cursor = wordMatch.index + end;
       }
 
       if (!hasMatch) return;
@@ -272,7 +350,10 @@
     if (!query) return;
 
     const results = topics
-      .map((topic, order) => ({ topic, order, score: getScore(searchIndex.get(topic.id), query) }))
+      .map((topic, order) => {
+        const match = getBestQueryMatch(searchIndex.get(topic.id), searchInput.value);
+        return { topic, order, score: match.score, matchedQuery: match.query };
+      })
       .filter((result) => result.score > 0)
       .sort((a, b) => b.score - a.score || a.order - b.order);
 
@@ -283,7 +364,7 @@
       return;
     }
 
-    results.forEach((result) => highlightOccurrences(cards.get(result.topic.id), query));
+    results.forEach((result) => highlightOccurrences(cards.get(result.topic.id), result.matchedQuery));
 
     const best = results[0].topic;
     cards.get(best.id).classList.add("is-best-match");
