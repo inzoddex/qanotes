@@ -8,8 +8,10 @@
   const searchStatus = document.getElementById("search-status");
   const emptyState = document.getElementById("empty-state");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const TYPING_RESET_DELAY = 10000;
   const navLinks = new Map();
   const cards = new Map();
+  let lastTypedAt = 0;
   let scrollTimer;
   let scrollFrameRequested = false;
 
@@ -275,7 +277,14 @@
   function clearSearch() {
     window.clearTimeout(scrollTimer);
     searchInput.value = "";
+    lastTypedAt = 0;
     resetSearchState();
+  }
+
+  function prepareForTyping() {
+    const now = Date.now();
+    if (lastTypedAt && now - lastTypedAt >= TYPING_RESET_DELAY) clearSearch();
+    lastTypedAt = now;
   }
 
   function isEditableTarget(target) {
@@ -290,7 +299,15 @@
   renderTopics();
   buildSearchIndex();
 
-  searchInput.addEventListener("input", () => performSearch());
+  searchInput.addEventListener("beforeinput", (event) => {
+    if (event.inputType.startsWith("insert")) prepareForTyping();
+    else lastTypedAt = Date.now();
+  });
+
+  searchInput.addEventListener("input", () => {
+    if (!lastTypedAt) lastTypedAt = Date.now();
+    performSearch();
+  });
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -307,6 +324,7 @@
 
     if (event.key.length === 1) {
       event.preventDefault();
+      prepareForTyping();
       searchInput.focus({ preventScroll: true });
       searchInput.value += event.key;
       searchInput.setSelectionRange(searchInput.value.length, searchInput.value.length);
@@ -318,6 +336,7 @@
       event.preventDefault();
       searchInput.focus({ preventScroll: true });
       searchInput.value = Array.from(searchInput.value).slice(0, -1).join("");
+      lastTypedAt = Date.now();
       performSearch();
     }
   });
@@ -325,6 +344,7 @@
   document.querySelectorAll("[data-query]").forEach((button) => {
     button.addEventListener("click", () => {
       searchInput.value = button.dataset.query;
+      lastTypedAt = Date.now();
       searchInput.focus({ preventScroll: true });
       performSearch();
     });
