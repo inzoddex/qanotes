@@ -9,6 +9,11 @@
   const navigation = document.getElementById("navigation");
   const searchStatus = document.getElementById("search-status");
   const emptyState = document.getElementById("empty-state");
+  const notesCount = document.getElementById("notes-count");
+  const dataStatus = document.getElementById("data-status");
+  const exportNotesButton = document.getElementById("export-notes");
+  const importNotesButton = document.getElementById("import-notes-button");
+  const importNotesInput = document.getElementById("import-notes");
   const brand = document.querySelector(".brand");
   const sidebar = document.querySelector(".sidebar");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -16,6 +21,7 @@
   const compactNavigation = window.matchMedia("(max-width: 780px)");
   const TYPING_RESET_DELAY = 10000;
   const NAVIGATION_HOVER_DELAY = 1000;
+  const NOTES_STORAGE_KEY = "qa-notes:user-notes:v1";
   const KEYBOARD_LAYOUT = {};
 
   Object.entries({
@@ -29,6 +35,8 @@
 
   const navLinks = new Map();
   const cards = new Map();
+  const personalNoteSections = new Map();
+  let notes = {};
   let lastTypedAt = 0;
   let currentResults = [];
   let selectedResultIndex = -1;
@@ -41,6 +49,100 @@
     if (className) element.className = className;
     if (text !== undefined) element.textContent = text;
     return element;
+  }
+
+  function createPersonalNoteSection(topic) {
+    const section = createElement("section", "personal-note");
+    section.setAttribute("aria-label", `Личная заметка к теме ${topic.title}`);
+    section.append(createElement("span", "personal-note__label", "Моя заметка"));
+
+    const view = createElement("div", "personal-note__view");
+    const text = createElement("p", "personal-note__text");
+    const viewActions = createElement("div", "personal-note__actions");
+    const editButton = createElement("button", "", "Изменить");
+    const deleteButton = createElement("button", "personal-note__delete", "Удалить");
+    editButton.type = "button";
+    deleteButton.type = "button";
+    viewActions.append(editButton, deleteButton);
+    view.append(text, viewActions);
+
+    const addButton = createElement("button", "personal-note__add", "+ Добавить свою заметку");
+    addButton.type = "button";
+
+    const editor = createElement("div", "personal-note__editor");
+    editor.hidden = true;
+    const label = createElement("label", "sr-only", `Заметка к теме ${topic.title}`);
+    const textarea = document.createElement("textarea");
+    textarea.rows = 4;
+    textarea.maxLength = 10000;
+    textarea.placeholder = "Свой ответ, пример из проекта или важный нюанс…";
+    label.htmlFor = `note-${topic.id}`;
+    textarea.id = `note-${topic.id}`;
+    const editorActions = createElement("div", "personal-note__actions");
+    const saveButton = createElement("button", "personal-note__save", "Сохранить");
+    const cancelButton = createElement("button", "", "Отмена");
+    saveButton.type = "button";
+    cancelButton.type = "button";
+    const error = createElement("p", "personal-note__error");
+    error.setAttribute("aria-live", "polite");
+    editorActions.append(saveButton, cancelButton);
+    editor.append(label, textarea, editorActions, error);
+
+    function render() {
+      const value = notes[topic.id] || "";
+      const hasNote = Boolean(value);
+      text.textContent = value;
+      view.hidden = !hasNote;
+      addButton.hidden = hasNote;
+      editor.hidden = true;
+      error.textContent = "";
+    }
+
+    function openEditor() {
+      view.hidden = true;
+      addButton.hidden = true;
+      editor.hidden = false;
+      error.textContent = "";
+      textarea.value = notes[topic.id] || "";
+      textarea.focus();
+    }
+
+    addButton.addEventListener("click", openEditor);
+    editButton.addEventListener("click", openEditor);
+    cancelButton.addEventListener("click", render);
+    saveButton.addEventListener("click", () => {
+      const value = textarea.value.trim();
+      if (!value) {
+        error.textContent = "Введите текст заметки.";
+        return;
+      }
+
+      const nextNotes = { ...notes, [topic.id]: value };
+      if (!persistNotes(nextNotes)) {
+        error.textContent = "Браузер не разрешил локальное сохранение.";
+        return;
+      }
+
+      notes = nextNotes;
+      render();
+      refreshNotes();
+      showDataStatus(`Заметка к теме «${topic.title}» сохранена.`);
+    });
+    deleteButton.addEventListener("click", () => {
+      if (!window.confirm(`Удалить заметку к теме «${topic.title}»?`)) return;
+      const nextNotes = { ...notes };
+      delete nextNotes[topic.id];
+      if (!persistNotes(nextNotes)) return;
+      notes = nextNotes;
+      render();
+      refreshNotes();
+      showDataStatus("Заметка удалена.");
+    });
+
+    section.append(view, addButton, editor);
+    personalNoteSections.set(topic.id, { render });
+    render();
+    return section;
   }
 
   function normalize(value) {
@@ -163,6 +265,7 @@
           card.append(codeBlock);
         }
 
+        card.append(createPersonalNoteSection(topic));
         list.append(card);
         cards.set(topic.id, card);
       });
@@ -183,6 +286,7 @@
       const keywords = topic.keywords.map(normalize);
       const body = normalize([
         topic.summary,
+        notes[topic.id] || "",
         ...topic.points.flatMap((point) => [point.title, point.text]),
         topic.code || ""
       ].join(" "));
@@ -190,6 +294,120 @@
       const words = [...new Set(all.split(" "))];
       searchIndex.set(topic.id, { title, category, keywords, body, all, words });
     });
+  }
+
+  function showDataStatus(message, isError = false) {
+    dataStatus.textContent = message;
+    dataStatus.classList.toggle("is-error", isError);
+  }
+
+  function normalizeNotesCollection(value) {
+    const sanitized = {};
+    let skipped = 0;
+    const topicIds = new Set(topics.map((topic) => topic.id));
+
+    if (!value || typeof value !== "object" || Array.isArray(value)) return { notes: sanitized, skipped };
+
+    Object.entries(value).forEach(([topicId, text]) => {
+      const normalizedText = typeof text === "string" ? text.trim() : "";
+      if (!topicIds.has(topicId) || !normalizedText || normalizedText.length > 10000) {
+        skipped += 1;
+        return;
+      }
+      sanitized[topicId] = normalizedText;
+    });
+
+    return { notes: sanitized, skipped };
+  }
+
+  function loadNotes() {
+    try {
+      const stored = localStorage.getItem(NOTES_STORAGE_KEY);
+      if (!stored) return {};
+      const result = normalizeNotesCollection(JSON.parse(stored));
+      if (result.skipped) showDataStatus(`При чтении архива пропущено записей: ${result.skipped}.`, true);
+      return result.notes;
+    } catch {
+      showDataStatus("Не удалось прочитать локальные заметки. Проверьте настройки хранилища браузера.", true);
+      return {};
+    }
+  }
+
+  function persistNotes(nextNotes) {
+    try {
+      localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(nextNotes));
+      return true;
+    } catch {
+      showDataStatus("Не удалось сохранить заметки. Разрешите локальное хранилище или экспортируйте данные.", true);
+      return false;
+    }
+  }
+
+  function updateNotesCount() {
+    const count = Object.keys(notes).length;
+    notesCount.textContent = `${count} ${pluralize(count, ["заметка", "заметки", "заметок"])}`;
+  }
+
+  function refreshNotes() {
+    updateNotesCount();
+    buildSearchIndex();
+    if (normalize(searchInput.value)) performSearch(false);
+  }
+
+  function exportNotes() {
+    try {
+      const payload = {
+        app: "qa-notes",
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        notes
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `qa-notes-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const count = Object.keys(notes).length;
+      showDataStatus(`Экспортировано: ${count} ${pluralize(count, ["заметка", "заметки", "заметок"])}.`);
+    } catch {
+      showDataStatus("Не удалось создать JSON-файл для экспорта.", true);
+    }
+  }
+
+  async function importNotes(file) {
+    if (!file) return;
+
+    try {
+      const payload = JSON.parse(await file.text());
+      if (!payload || payload.app !== "qa-notes" || payload.version !== 1 || !payload.notes || typeof payload.notes !== "object" || Array.isArray(payload.notes)) {
+        throw new Error("Invalid format");
+      }
+
+      const result = normalizeNotesCollection(payload.notes);
+      const importedIds = Object.keys(result.notes);
+      if (!importedIds.length) throw new Error("Empty notes");
+
+      const conflicts = importedIds.filter((topicId) => notes[topicId] && notes[topicId] !== result.notes[topicId]);
+      if (conflicts.length && !window.confirm(`Импорт заменит существующие заметки для ${conflicts.length} ${pluralize(conflicts.length, ["темы", "тем", "тем"])}. Продолжить?`)) {
+        showDataStatus("Импорт отменён, текущие заметки не изменены.");
+        return;
+      }
+
+      const nextNotes = { ...notes, ...result.notes };
+      if (!persistNotes(nextNotes)) return;
+      notes = nextNotes;
+      personalNoteSections.forEach((section) => section.render());
+      refreshNotes();
+      showDataStatus(`Импортировано: ${importedIds.length} ${pluralize(importedIds.length, ["заметка", "заметки", "заметок"])}.${result.skipped ? ` Пропущено записей: ${result.skipped}.` : ""}`);
+    } catch {
+      showDataStatus("Не удалось импортировать файл. Нужен JSON из экспорта QA Notes с хотя бы одной корректной заметкой.", true);
+    } finally {
+      importNotesInput.value = "";
+    }
   }
 
   function getStem(word) {
@@ -280,6 +498,7 @@
     const tokens = query.split(" ");
     const fragments = [
       topic.summary,
+      notes[topic.id] || "",
       ...topic.points.map((point) => `${point.title}: ${point.text}`),
       topic.code || ""
     ];
@@ -535,9 +754,15 @@
   sidebar.addEventListener("mouseleave", scheduleContentsClose);
   compactNavigation.addEventListener("change", closeContents);
 
+  notes = loadNotes();
   renderNavigation();
   renderTopics();
   buildSearchIndex();
+  updateNotesCount();
+
+  exportNotesButton.addEventListener("click", exportNotes);
+  importNotesButton.addEventListener("click", () => importNotesInput.click());
+  importNotesInput.addEventListener("change", () => importNotes(importNotesInput.files[0]));
 
   searchInput.addEventListener("beforeinput", (event) => {
     if (event.inputType.startsWith("insert")) prepareForTyping();

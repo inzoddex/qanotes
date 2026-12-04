@@ -536,6 +536,74 @@ button {
   color: var(--ink);
 }
 
+.data-tools {
+  padding: 20px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.data-tools__info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.data-tools__label {
+  color: var(--orange);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.data-tools__info strong {
+  font-size: 12px;
+}
+
+.data-tools__info p,
+.data-tools__status {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 10px;
+}
+
+.data-tools__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.data-tools__actions button,
+.personal-note__actions button,
+.personal-note__add {
+  padding: 6px 11px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.data-tools__actions button:hover,
+.personal-note__actions button:hover,
+.personal-note__add:hover {
+  background: var(--accent);
+  border-color: var(--accent-strong);
+}
+
+.data-tools__status {
+  grid-column: 1 / -1;
+}
+
+.data-tools__status.is-error,
+.personal-note__error {
+  color: #b54022;
+}
+
 .layout {
   padding: 48px 0 80px;
   display: grid;
@@ -905,6 +973,84 @@ button {
   tab-size: 2;
 }
 
+.personal-note {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--line);
+}
+
+.personal-note__label {
+  color: var(--ink-soft);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.personal-note__add {
+  margin-top: 9px;
+  border-style: dashed;
+}
+
+.personal-note__view {
+  margin-top: 10px;
+}
+
+.personal-note__text {
+  margin: 0;
+  padding: 12px 14px;
+  color: var(--ink);
+  background: #fff8dc;
+  border-left: 3px solid #e5bc3f;
+  border-radius: 3px 8px 8px 3px;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.personal-note__actions {
+  margin-top: 9px;
+  display: flex;
+  gap: 7px;
+}
+
+.personal-note__delete {
+  color: #b54022;
+}
+
+.personal-note__editor {
+  margin-top: 10px;
+}
+
+.personal-note__editor textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 11px 12px;
+  resize: vertical;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  outline: none;
+  font: 12px/1.6 "Segoe UI", Arial, sans-serif;
+}
+
+.personal-note__editor textarea:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(185, 231, 105, 0.3);
+}
+
+.personal-note__save {
+  color: var(--accent);
+  background: var(--ink) !important;
+  border-color: var(--ink) !important;
+}
+
+.personal-note__error {
+  margin: 7px 0 0;
+  font-size: 10px;
+}
+
 .empty-state {
   margin-bottom: 20px;
   padding: 26px;
@@ -1066,6 +1212,14 @@ button {
 
   .hero__meta span + span::before {
     margin-right: 14px;
+  }
+
+  .data-tools {
+    grid-template-columns: 1fr;
+  }
+
+  .data-tools__actions {
+    flex-wrap: wrap;
   }
 
   .layout {

@@ -92,6 +92,20 @@
       <span>Без установки и сервера</span>
     </div>
 
+    <section class="data-tools" aria-label="Управление личными заметками">
+      <div class="data-tools__info">
+        <span class="data-tools__label">Личный архив</span>
+        <strong id="notes-count">0 заметок</strong>
+        <p>Сохраняются только в этом браузере. Импорт объединяет данные.</p>
+      </div>
+      <div class="data-tools__actions">
+        <button id="export-notes" type="button">Экспорт JSON</button>
+        <button id="import-notes-button" type="button">Импорт JSON</button>
+        <input id="import-notes" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p id="data-status" class="data-tools__status" aria-live="polite">Данные не покидают это устройство.</p>
+    </section>
+
     <div class="layout">
       <aside class="sidebar">
         <div class="sidebar__heading">
