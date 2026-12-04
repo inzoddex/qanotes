@@ -3,6 +3,8 @@
 
   const topics = Array.isArray(window.QA_TOPICS) ? window.QA_TOPICS : [];
   const searchInput = document.getElementById("search");
+  const searchResults = document.getElementById("search-results");
+  const searchResultsList = document.getElementById("search-results-list");
   const topicsRoot = document.getElementById("topics");
   const navigation = document.getElementById("navigation");
   const searchStatus = document.getElementById("search-status");
@@ -28,6 +30,8 @@
   const navLinks = new Map();
   const cards = new Map();
   let lastTypedAt = 0;
+  let currentResults = [];
+  let selectedResultIndex = -1;
   let contentsCloseTimer;
   let scrollTimer;
   let scrollFrameRequested = false;
@@ -272,6 +276,101 @@
     return { score: directScore, query: directQuery };
   }
 
+  function createResultSnippet(topic, query) {
+    const tokens = query.split(" ");
+    const fragments = [
+      topic.summary,
+      ...topic.points.map((point) => `${point.title}: ${point.text}`),
+      topic.code || ""
+    ];
+    let bestText = topic.summary;
+    let bestScore = 0;
+
+    fragments.forEach((fragment) => {
+      const words = normalize(fragment).split(" ").filter(Boolean);
+      if (!words.length) return;
+      const score = tokens.reduce((total, token) => total + Math.max(...words.map((word) => getWordMatch(token, word))), 0);
+      if (score > bestScore) {
+        bestScore = score;
+        bestText = fragment;
+      }
+    });
+
+    const compactText = bestText.replace(/\s+/g, " ").trim();
+    return compactText.length > 140 ? `${compactText.slice(0, 137).trimEnd()}…` : compactText;
+  }
+
+  function hideSearchResults() {
+    searchResults.hidden = true;
+    searchInput.setAttribute("aria-expanded", "false");
+    searchInput.removeAttribute("aria-activedescendant");
+  }
+
+  function updateSearchSelection() {
+    const options = searchResultsList.querySelectorAll(".search-result");
+    options.forEach((option, index) => {
+      const isSelected = index === selectedResultIndex;
+      option.classList.toggle("is-selected", isSelected);
+      option.setAttribute("aria-selected", String(isSelected));
+      if (isSelected && !searchResults.hidden) {
+        searchInput.setAttribute("aria-activedescendant", option.id);
+        option.scrollIntoView({ block: "nearest" });
+      }
+    });
+  }
+
+  function showSearchResults() {
+    if (!currentResults.length || !normalize(searchInput.value)) return;
+    searchResults.hidden = false;
+    searchInput.setAttribute("aria-expanded", "true");
+    updateSearchSelection();
+  }
+
+  function resetSearchResults() {
+    currentResults = [];
+    selectedResultIndex = -1;
+    searchResultsList.replaceChildren();
+    hideSearchResults();
+  }
+
+  function openSearchResult(index) {
+    const result = currentResults[index];
+    if (!result) return;
+    window.clearTimeout(scrollTimer);
+    closeContents();
+    hideSearchResults();
+    setActiveTopic(result.topic.id);
+    scrollToTopic(result.topic.id);
+  }
+
+  function renderSearchResults(results) {
+    currentResults = results.slice(0, 5);
+    selectedResultIndex = 0;
+    searchResultsList.replaceChildren();
+
+    currentResults.forEach((result, index) => {
+      const option = createElement("div", "search-result");
+      option.id = `search-result-${index}`;
+      option.dataset.topic = result.topic.id;
+      option.setAttribute("role", "option");
+      option.addEventListener("mouseenter", () => {
+        selectedResultIndex = index;
+        updateSearchSelection();
+      });
+      option.addEventListener("click", () => openSearchResult(index));
+
+      const header = createElement("div", "search-result__header");
+      header.append(
+        createElement("span", "search-result__title", result.topic.title),
+        createElement("span", "search-result__category", result.topic.category)
+      );
+      option.append(header, createElement("p", "search-result__snippet", createResultSnippet(result.topic, result.matchedQuery)));
+      searchResultsList.append(option);
+    });
+
+    showSearchResults();
+  }
+
   function setActiveTopic(topicId) {
     navLinks.forEach((link, id) => {
       const isActive = id === topicId;
@@ -335,6 +434,7 @@
   }
 
   function resetSearchState() {
+    resetSearchResults();
     clearTextHighlights();
     cards.forEach((card) => card.classList.remove("is-best-match"));
     emptyState.hidden = true;
@@ -364,6 +464,7 @@
       return;
     }
 
+    renderSearchResults(results);
     results.forEach((result) => highlightOccurrences(cards.get(result.topic.id), result.matchedQuery));
 
     const best = results[0].topic;
@@ -446,6 +547,25 @@
   searchInput.addEventListener("input", () => {
     if (!lastTypedAt) lastTypedAt = Date.now();
     performSearch();
+  });
+
+  searchInput.addEventListener("keydown", (event) => {
+    if (!currentResults.length) return;
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      selectedResultIndex = (selectedResultIndex + direction + currentResults.length) % currentResults.length;
+      showSearchResults();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      openSearchResult(selectedResultIndex);
+    }
+  });
+
+  searchInput.addEventListener("focus", showSearchResults);
+  document.addEventListener("pointerdown", (event) => {
+    if (event.target instanceof Element && !event.target.closest(".search")) hideSearchResults();
   });
 
   document.addEventListener("keydown", (event) => {

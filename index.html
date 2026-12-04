@@ -33,8 +33,19 @@
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="search-results-list"
         >
         <kbd class="search__key" title="Очистить поиск">Esc</kbd>
+        <div id="search-results" class="search-results" hidden>
+          <div id="search-results-list" class="search-results__list" role="listbox" aria-label="Лучшие результаты поиска"></div>
+          <div class="search-results__footer">
+            <span><kbd>↑</kbd><kbd>↓</kbd> выбрать</span>
+            <span><kbd>Enter</kbd> открыть</span>
+          </div>
+        </div>
       </div>
 
       <div class="typing-hint">
