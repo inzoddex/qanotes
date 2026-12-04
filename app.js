@@ -192,7 +192,48 @@
     });
   }
 
+  function clearTextHighlights() {
+    topicsRoot.querySelectorAll("mark.search-highlight").forEach((mark) => {
+      const parent = mark.parentNode;
+      mark.replaceWith(document.createTextNode(mark.textContent));
+      parent.normalize();
+    });
+  }
+
+  function highlightOccurrences(card, query) {
+    const tokens = [...new Set(query.split(" "))].sort((a, b) => b.length - a.length);
+    const sources = tokens.map((token) => token
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/е/g, "[её]"));
+    const pattern = new RegExp(sources.join("|"), "giu");
+    const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+
+    while (walker.nextNode()) textNodes.push(walker.currentNode);
+
+    textNodes.forEach((node) => {
+      const text = node.nodeValue;
+      const fragment = document.createDocumentFragment();
+      let cursor = 0;
+      let match;
+      let hasMatch = false;
+      pattern.lastIndex = 0;
+
+      while ((match = pattern.exec(text)) !== null) {
+        hasMatch = true;
+        fragment.append(document.createTextNode(text.slice(cursor, match.index)));
+        fragment.append(createElement("mark", "search-highlight", match[0]));
+        cursor = match.index + match[0].length;
+      }
+
+      if (!hasMatch) return;
+      fragment.append(document.createTextNode(text.slice(cursor)));
+      node.replaceWith(fragment);
+    });
+  }
+
   function resetSearchState() {
+    clearTextHighlights();
     cards.forEach((card) => card.classList.remove("is-best-match"));
     emptyState.hidden = true;
     searchStatus.className = "search-status";
@@ -217,6 +258,8 @@
       emptyState.hidden = false;
       return;
     }
+
+    results.forEach((result) => highlightOccurrences(cards.get(result.topic.id), query));
 
     const best = results[0].topic;
     cards.get(best.id).classList.add("is-best-match");

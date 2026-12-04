@@ -762,6 +762,24 @@ button {
   font-weight: 700;
 }
 
+.search-highlight {
+  padding: 0 0.08em;
+  color: inherit;
+  background: #ffe08a;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.is-best-match .search-highlight {
+  color: var(--ink);
+  background: var(--accent-strong);
+}
+
+.code-block .search-highlight {
+  color: #17352d;
+}
+
 .code-block {
   margin-top: 22px;
   overflow: hidden;
