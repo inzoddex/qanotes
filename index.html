@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Локальная шпаргалка QA-инженера с мгновенным поиском по клавиатурному вводу.">
+  <meta name="theme-color" content="#18352d">
+  <title>QA Notes — шпаргалка инженера по качеству</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Перейти к заметкам</a>
+
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="brand" href="#" aria-label="QA Notes — наверх">
+        <span class="brand__mark">QA</span>
+        <span class="brand__text">Notes<span>инженера по качеству</span></span>
+      </a>
+
+      <div class="search" role="search">
+        <svg class="search__icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5"></circle>
+          <path d="m16 16 4 4"></path>
+        </svg>
+        <label class="sr-only" for="search">Поиск по шпаргалке</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="SQL, баг-репорт, границы…"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        >
+        <kbd class="search__key" title="Очистить поиск">Esc</kbd>
+      </div>
+
+      <div class="typing-hint">
+        <span class="typing-hint__dot" aria-hidden="true"></span>
+        Просто начните печатать
+      </div>
+    </div>
+  </header>
+
+  <div class="page-shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero__main">
+        <p class="eyebrow">QA engineer's field notes</p>
+        <h1 id="hero-title">Нужный ответ —<br><em>под пальцами.</em></h1>
+        <p class="hero__lead">
+          Компактные заметки по тестированию без лишней теории.
+          Не ищите тему мышкой — наберите её название, и страница сама перейдёт к ответу.
+        </p>
+        <div class="quick-search" aria-label="Популярные темы">
+          <span>Попробуйте:</span>
+          <button type="button" data-query="SQL">SQL</button>
+          <button type="button" data-query="баг-репорт">баг-репорт</button>
+          <button type="button" data-query="API">API</button>
+          <button type="button" data-query="границы">границы</button>
+        </div>
+      </div>
+
+      <aside class="hero__note" aria-label="Подсказка по управлению">
+        <span class="hero__note-label">Как это работает</span>
+        <div class="key-demo" aria-hidden="true">
+          <kbd>S</kbd><kbd>Q</kbd><kbd>L</kbd><span>→</span><strong>SQL</strong>
+        </div>
+        <ol class="hero__steps">
+          <li><span>01</span>Печатайте в любом месте страницы</li>
+          <li><span>02</span>Лучшее совпадение подсветится</li>
+          <li><span>03</span><kbd>Esc</kbd> очистит запрос</li>
+        </ol>
+      </aside>
+    </section>
+
+    <div class="hero__meta" aria-label="Особенности сайта">
+      <span><strong id="topic-count">0</strong> полезных тем</span>
+      <span>Работает offline</span>
+      <span>Без установки и сервера</span>
+    </div>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="sidebar__heading">
+          <span>Содержание</span>
+          <span class="sidebar__line" aria-hidden="true"></span>
+        </div>
+        <nav id="navigation" aria-label="Темы шпаргалки"></nav>
+        <div class="sidebar__tip">
+          <kbd>Esc</kbd>
+          <p>Сбросить запрос<br>и вернуться к чтению</p>
+        </div>
+      </aside>
+
+      <main id="content" class="content" tabindex="-1">
+        <div id="search-status" class="search-status" aria-live="polite">
+          Все темы под рукой. Для поиска просто начните печатать.
+        </div>
+        <div id="empty-state" class="empty-state" hidden>
+          <span class="empty-state__mark">?</span>
+          <div>
+            <h2>Такой темы пока нет</h2>
+            <p>Попробуйте другое слово или проверьте раскладку клавиатуры.</p>
+          </div>
+          <button type="button" data-clear-search>Очистить поиск</button>
+        </div>
+        <div id="topics"></div>
+        <noscript>
+          <p class="noscript">Для отображения заметок и поиска включите JavaScript в браузере.</p>
+        </noscript>
+      </main>
+    </div>
+
+    <footer class="footer">
+      <span>QA Notes</span>
+      <p>Локально. Быстро. По делу.</p>
+      <a href="#hero-title">Наверх ↑</a>
+    </footer>
+  </div>
+</body>
+</html>
