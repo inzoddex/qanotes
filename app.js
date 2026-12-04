@@ -16,6 +16,7 @@
   const importNotesInput = document.getElementById("import-notes");
   const brand = document.querySelector(".brand");
   const sidebar = document.querySelector(".sidebar");
+  const pageRegions = document.querySelectorAll(".hero, .data-tools, .content, .footer");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const hoverNavigation = window.matchMedia("(hover: hover) and (pointer: fine)");
   const compactNavigation = window.matchMedia("(max-width: 780px)");
@@ -109,7 +110,10 @@
 
     addButton.addEventListener("click", openEditor);
     editButton.addEventListener("click", openEditor);
-    cancelButton.addEventListener("click", render);
+    cancelButton.addEventListener("click", () => {
+      render();
+      (notes[topic.id] ? editButton : addButton).focus({ preventScroll: true });
+    });
     saveButton.addEventListener("click", () => {
       const value = textarea.value.trim();
       if (!value) {
@@ -125,6 +129,7 @@
 
       notes = nextNotes;
       render();
+      editButton.focus({ preventScroll: true });
       refreshNotes();
       showDataStatus(`Заметка к теме «${topic.title}» сохранена.`);
     });
@@ -135,6 +140,7 @@
       if (!persistNotes(nextNotes)) return;
       notes = nextNotes;
       render();
+      addButton.focus({ preventScroll: true });
       refreshNotes();
       showDataStatus("Заметка удалена.");
     });
@@ -199,6 +205,7 @@
           window.clearTimeout(scrollTimer);
           closeContents();
           setActiveTopic(topic.id);
+          window.setTimeout(() => cards.get(topic.id).focus({ preventScroll: true }), 0);
         });
         item.append(link);
         list.append(item);
@@ -230,6 +237,7 @@
         topicNumber += 1;
         const card = createElement("article", "topic-card");
         card.id = topic.id;
+        card.tabIndex = -1;
         card.setAttribute("aria-labelledby", `${topic.id}-title`);
 
         const header = createElement("div", "topic-card__header");
@@ -559,7 +567,7 @@
     closeContents();
     hideSearchResults();
     setActiveTopic(result.topic.id);
-    scrollToTopic(result.topic.id);
+    scrollToTopic(result.topic.id, true, true);
   }
 
   function renderSearchResults(results) {
@@ -599,13 +607,14 @@
     });
   }
 
-  function scrollToTopic(topicId, smooth = true) {
+  function scrollToTopic(topicId, smooth = true, moveFocus = false) {
     const card = cards.get(topicId);
     if (!card) return;
     card.scrollIntoView({
       behavior: smooth && !reducedMotion.matches ? "smooth" : "auto",
       block: "start"
     });
+    if (moveFocus) card.focus({ preventScroll: true });
   }
 
   function clearTextHighlights() {
@@ -710,17 +719,23 @@
     lastTypedAt = now;
   }
 
-  function openContents() {
+  function openContents(moveFocus = false) {
     if (!compactNavigation.matches) return;
     window.clearTimeout(contentsCloseTimer);
     document.body.classList.add("is-contents-open");
     brand.setAttribute("aria-expanded", "true");
+    pageRegions.forEach((region) => { region.inert = true; });
+    if (moveFocus) navLinks.values().next().value.focus({ preventScroll: true });
   }
 
   function closeContents() {
+    const wasOpen = document.body.classList.contains("is-contents-open");
+    const focusWasInside = sidebar.contains(document.activeElement);
     window.clearTimeout(contentsCloseTimer);
     document.body.classList.remove("is-contents-open");
     brand.setAttribute("aria-expanded", "false");
+    pageRegions.forEach((region) => { region.inert = false; });
+    if (wasOpen && focusWasInside) brand.focus({ preventScroll: true });
   }
 
   function scheduleContentsClose() {
@@ -748,7 +763,7 @@
     if (!compactNavigation.matches) return;
     event.preventDefault();
     if (document.body.classList.contains("is-contents-open")) closeContents();
-    else openContents();
+    else openContents(true);
   });
   sidebar.addEventListener("mouseenter", () => window.clearTimeout(contentsCloseTimer));
   sidebar.addEventListener("mouseleave", scheduleContentsClose);
@@ -794,17 +809,47 @@
   });
 
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Tab" && document.body.classList.contains("is-contents-open")) {
+      const focusable = [
+        brand,
+        searchInput,
+        ...sidebar.querySelectorAll("a[href], button:not([disabled]), textarea, input, [tabindex='0']")
+      ].filter((element) => element.getClientRects().length > 0);
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+
+      if (!focusable.includes(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      }
+      return;
+    }
+
     if (event.key === "Escape") {
       closeContents();
       if (searchInput.value) {
         event.preventDefault();
         clearSearch();
-        searchInput.blur();
       }
       return;
     }
 
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isEditableTarget(event.target)) return;
+
+    if (event.key === "/") {
+      event.preventDefault();
+      searchInput.focus({ preventScroll: true });
+      showSearchResults();
+      return;
+    }
+
     if (event.key === " " && isButtonOrLink(event.target)) return;
 
     if (event.key.length === 1) {
