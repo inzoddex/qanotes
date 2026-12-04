@@ -15,6 +15,7 @@
   const importNotesButton = document.getElementById("import-notes-button");
   const importNotesInput = document.getElementById("import-notes");
   const brand = document.querySelector(".brand");
+  const topbar = document.querySelector(".topbar");
   const sidebar = document.querySelector(".sidebar");
   const pageRegions = document.querySelectorAll(".hero, .data-tools, .content, .footer");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -745,6 +746,27 @@
     }, 150);
   }
 
+  function isCardNavigationTarget(target) {
+    if (!(target instanceof Element)) return false;
+    if (target.closest("input, textarea, select, button, a, [contenteditable='true']")) return false;
+    return Boolean(target.closest(".topic-card") || target === document.body || target === document.documentElement || target.id === "content");
+  }
+
+  function focusAdjacentCard(direction) {
+    const topicIds = topics.map((topic) => topic.id);
+    const currentIndex = topicIds.indexOf(document.activeElement.id);
+    const nextIndex = currentIndex === -1
+      ? direction > 0 ? 0 : topicIds.length - 1
+      : (currentIndex + direction + topicIds.length) % topicIds.length;
+    const topicId = topicIds[nextIndex];
+    const card = cards.get(topicId);
+
+    card.focus({ preventScroll: true });
+    const top = window.scrollY + card.getBoundingClientRect().top - topbar.getBoundingClientRect().height;
+    window.scrollTo({ top, behavior: reducedMotion.matches ? "auto" : "smooth" });
+    setActiveTopic(topicId);
+  }
+
   function isEditableTarget(target) {
     return target instanceof Element && Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
   }
@@ -809,7 +831,7 @@
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Tab" && document.body.classList.contains("is-contents-open")) {
+    if (event.key === "Tab" && !event.ctrlKey && !event.metaKey && !event.altKey && document.body.classList.contains("is-contents-open")) {
       const focusable = [
         brand,
         searchInput,
@@ -845,8 +867,12 @@
 
     if (event.key === "/") {
       event.preventDefault();
-      searchInput.focus({ preventScroll: true });
-      showSearchResults();
+      return;
+    }
+
+    if (event.key === "Tab" && isCardNavigationTarget(event.target)) {
+      event.preventDefault();
+      focusAdjacentCard(event.shiftKey ? -1 : 1);
       return;
     }
 
